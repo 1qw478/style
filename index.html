@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>变帅 · 衣柜与每日打卡</title>
+<meta name="theme-color" content="#0a0910">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a0910;--s1:#141220;--s2:#1a1728;
+  --line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.13);
+  --tx:#f0eef7;--mu:#958fa8;--dim:#5d5872;
+  --pink:#f472b6;--violet:#a78bfa;--gold:#fbbf24;--green:#34d399;--sky:#60a5fa;
+  --grad:linear-gradient(135deg,#f472b6,#a78bfa);
+}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif;
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased;overscroll-behavior-y:contain}
+body{position:relative;min-height:100vh;padding:0 14px calc(84px + env(safe-area-inset-bottom));
+  max-width:700px;margin:0 auto;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:-20% -20% auto -20%;height:400px;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 55% 100% at 30% 0%,rgba(244,114,182,.15),transparent 70%),
+             radial-gradient(ellipse 45% 90% at 80% 5%,rgba(167,139,250,.14),transparent 70%);filter:blur(10px)}
+header,main,.tabbar{position:relative;z-index:1}
+[hidden]{display:none!important}
+button{font-family:inherit;cursor:pointer;border:0;background:none;color:inherit}
+input,textarea,select{font-family:inherit;font-size:15px;color:var(--tx);background:rgba(255,255,255,.045);
+  border:1px solid var(--line2);border-radius:11px;padding:10px 12px;width:100%;outline:none;transition:.18s}
+input:focus,textarea:focus,select:focus{border-color:rgba(244,114,182,.5);background:rgba(244,114,182,.05)}
+input::placeholder,textarea::placeholder{color:#4d4860}
+textarea{resize:vertical;min-height:60px;line-height:1.6}
+select{appearance:none;background-image:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:11px 16px;
+  border-radius:12px;font-size:14px;font-weight:600;transition:.18s;border:1px solid transparent}
+.btn:active{transform:scale(.975)}
+.btn.p{background:var(--grad);color:#fff;box-shadow:0 8px 24px -10px rgba(244,114,182,.8)}
+.btn.g{background:rgba(255,255,255,.06);border-color:var(--line2);color:var(--tx)}
+.btn.d{background:rgba(244,114,182,.1);border-color:rgba(244,114,182,.3);color:#ff9ec8}
+.btn.sm{padding:7px 12px;font-size:12.5px;border-radius:9px}
+.btn:disabled{opacity:.45;pointer-events:none}
+
+/* header */
+header{padding:calc(18px + env(safe-area-inset-top)) 2px 12px}
+.hTop{display:flex;align-items:center;gap:9px}
+h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.5px;
+  background:linear-gradient(115deg,#fff 10%,#fbcfe8 55%,#ddd6fe);
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.streak{font-size:11px;color:var(--gold);padding:4px 9px;border-radius:99px;
+  background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.24);margin-top:3px;white-space:nowrap}
+.hDate{margin-left:auto;font-size:11.5px;color:var(--dim);margin-top:3px}
+
+/* 卡片 */
+.card{background:linear-gradient(180deg,var(--s1),#0f0d18);border:1px solid var(--line);
+  border-radius:18px;padding:16px;margin-bottom:12px;
+  box-shadow:0 1px 0 rgba(255,255,255,.035) inset,0 14px 32px -24px rgba(0,0,0,.95)}
+.secH{display:flex;align-items:center;gap:8px;margin:0 2px 10px;font-size:12px;font-weight:700;
+  color:var(--mu);letter-spacing:.4px}
+.secH .bar{width:3px;height:12px;border-radius:2px;background:var(--grad);flex-shrink:0}
+.secH .r{margin-left:auto;font-size:11px;color:var(--dim);font-weight:500;letter-spacing:0}
+
+/* 打卡区 */
+.shotBox{position:relative;border-radius:16px;overflow:hidden;background:#0c0b14;
+  border:1px dashed rgba(255,255,255,.16);min-height:190px;
+  display:flex;align-items:center;justify-content:center;transition:.2s}
+.shotBox.has{border-style:solid;border-color:var(--line2)}
+.shotBox img{width:100%;display:block;max-height:340px;object-fit:cover}
+.shotEmpty{text-align:center;padding:28px 16px;color:var(--dim);font-size:12.5px;line-height:1.7}
+.shotEmpty svg{width:34px;height:34px;stroke:#4a4460;fill:none;stroke-width:1.6;
+  stroke-linecap:round;stroke-linejoin:round;margin-bottom:8px}
+.shotAct{display:flex;gap:9px;margin-top:11px}
+.shotAct .btn{flex:1}
+.shotTag{position:absolute;top:10px;left:10px;font-size:10px;font-weight:700;padding:3px 8px;
+  border-radius:7px;background:rgba(10,9,16,.8);backdrop-filter:blur(8px);color:var(--green);
+  border:1px solid rgba(52,211,153,.3)}
+
+/* 指标 */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:12px}
+.metric{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:11px;
+  padding:9px 6px;text-align:center}
+.metric .v{font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.metric .k{font-size:9.5px;color:var(--dim);margin-top:2px;letter-spacing:.3px}
+.metric .u{font-size:9px;color:#4a4460}
+
+/* 建议 */
+.adv{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.adv:last-child{border-bottom:0;padding-bottom:0}
+.adv:first-child{padding-top:0}
+.advI{width:24px;height:24px;border-radius:8px;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;font-size:12px;margin-top:1px}
+.advB{flex:1;min-width:0}
+.advT{font-size:13px;font-weight:600;margin-bottom:2px}
+.advD{font-size:12px;color:var(--mu);line-height:1.6}
+
+/* 穿搭 */
+.look{display:flex;gap:10px;margin-bottom:10px}
+.lookItem{flex:1;background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:12px;
+  padding:8px;text-align:center;min-width:0}
+.lookItem img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;margin-bottom:6px;background:#151320}
+.lookItem .n{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lookItem .c{font-size:10px;color:var(--dim);margin-top:1px}
+.lookPh{width:100%;aspect-ratio:1;border-radius:8px;margin-bottom:6px;background:#151320;
+  display:flex;align-items:center;justify-content:center;color:#3d3850;font-size:20px}
+.lookWhy{font-size:11.5px;color:var(--mu);line-height:1.6;padding-top:9px;border-top:1px dashed var(--line2)}
+
+/* 衣柜网格 */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.cl{background:var(--s1);border:1px solid var(--line);border-radius:13px;overflow:hidden;
+  cursor:pointer;transition:.18s;position:relative}
+.cl:active{transform:scale(.975)}
+.cl img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#151320}
+.clPh{width:100%;aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+  font-size:26px;background:linear-gradient(160deg,#1a1728,#12101c)}
+.clB{padding:7px 8px 8px}
+.clN{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clT{font-size:9.5px;color:var(--dim);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clDel{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:7px;
+  background:rgba(10,9,16,.75);color:#ff9ec8;display:flex;align-items:center;justify-content:center;
+  font-size:13px;backdrop-filter:blur(6px)}
+
+/* 趋势 */
+.days{display:flex;gap:7px;overflow-x:auto;padding-bottom:6px;margin-bottom:4px}
+.day{flex-shrink:0;width:52px;text-align:center;cursor:pointer}
+.day img,.dayPh{width:52px;height:52px;border-radius:11px;object-fit:cover;background:#151320;
+  border:1px solid var(--line);display:block}
+.dayPh{display:flex;align-items:center;justify-content:center;color:#332f44;font-size:15px}
+.day .d{font-size:9.5px;color:var(--dim);margin-top:4px}
+.day.today .dayPh,.day.today img{border-color:rgba(244,114,182,.55)}
+.chart{width:100%;height:120px;display:block;margin-top:6px}
+.legend{display:flex;gap:12px;font-size:10px;color:var(--dim);margin-top:6px;flex-wrap:wrap}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+
+/* 我的 */
+.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .k{font-size:13px;color:var(--mu);flex:1}
+.row .v{font-size:13px;font-weight:600}
+.privacy{font-size:12px;color:#a9a2bd;line-height:1.75}
+.privacy li{margin-bottom:8px}
+.privacy b{color:var(--tx)}
+.privacy code{background:rgba(167,139,250,.14);color:#c4b5fd;padding:1px 5px;border-radius:4px;
+  font-size:11px;font-family:ui-monospace,Menlo,monospace}
+
+/* 底部 tab */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;padding:8px 14px calc(8px + env(safe-area-inset-bottom));
+  background:linear-gradient(0deg,rgba(10,9,16,.98),rgba(10,9,16,.9) 60%,transparent);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.tbInner{max-width:700px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:4px;
+  position:relative}
+.tbSlider{position:absolute;top:4px;left:4px;height:calc(100% - 8px);width:calc((100% - 8px)/4);
+  border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.07));
+  border:1px solid rgba(255,255,255,.11);transition:transform .3s cubic-bezier(.34,1.3,.5,1);
+  pointer-events:none;box-shadow:0 4px 14px -6px rgba(244,114,182,.5)}
+.tb{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:7px 0;font-size:10.5px;font-weight:600;color:var(--dim);border-radius:12px;transition:color .2s}
+.tb svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+.tb.on{color:#fff}
+.tb.on svg{stroke:#f9a8d4}
+
+/* 弹层 */
+#modal{position:fixed;inset:0;z-index:100;background:rgba(5,4,9,.8);backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:560px){#modal{align-items:center;padding:24px}}
+.sheet{width:100%;max-width:520px;max-height:92vh;overflow-y:auto;background:#12101c;
+  border:1px solid var(--line2);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+  animation:up .26s cubic-bezier(.32,1.2,.5,1)}
+@media(min-width:560px){.sheet{border-radius:20px;padding-bottom:18px}}
+@keyframes up{from{transform:translateY(26px);opacity:0}to{transform:none;opacity:1}}
+.sheetH{display:flex;align-items:center;margin-bottom:14px}
+.sheetH h3{margin:0;font-size:16px;font-weight:700}
+.sheetH .x{margin-left:auto;width:31px;height:31px;border-radius:9px;display:flex;align-items:center;
+  justify-content:center;color:var(--dim);background:rgba(255,255,255,.05);font-size:16px}
+.f{margin-bottom:11px}
+.f label{display:block;font-size:11.5px;color:var(--mu);margin-bottom:5px;font-weight:600;letter-spacing:.3px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11.5px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.05);
+  border:1px solid var(--line);color:var(--mu);transition:.16s}
+.chip.on{background:rgba(244,114,182,.16);border-color:rgba(244,114,182,.45);color:#fbcfe8;font-weight:600}
+.pickImg{width:100%;aspect-ratio:4/3;border-radius:13px;object-fit:cover;background:#151320;
+  border:1px dashed var(--line2);display:flex;align-items:center;justify-content:center;
+  color:var(--dim);font-size:12.5px;margin-bottom:11px;cursor:pointer;overflow:hidden}
+.pickImg img{width:100%;height:100%;object-fit:cover}
+
+/* toast */
+#toast{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.94);
+  background:rgba(28,24,42,.97);border:1px solid var(--line2);color:var(--tx);padding:10px 18px;
+  border-radius:99px;font-size:12.5px;z-index:300;opacity:0;transition:.22s;pointer-events:none;
+  white-space:nowrap;box-shadow:0 14px 40px -12px rgba(0,0,0,.95);backdrop-filter:blur(10px)}
+#toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.empty{text-align:center;color:var(--dim);font-size:12.5px;padding:34px 14px;
+  border:1px dashed var(--line2);border-radius:15px;background:rgba(255,255,255,.012);line-height:1.8}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hTop">
+    <h1>变帅</h1>
+    <span class="streak" id="streak">连续 0 天</span>
+    <span class="hDate" id="hDate"></span>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<nav class="tabbar">
+  <div class="tbInner">
+    <div class="tbSlider" id="tbSlider"></div>
+    <button class="tb on" data-t="today">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8 5l1.4-2h5.2L16 5"/></svg>
+      今日</button>
+    <button class="tb" data-t="closet">
+      <svg viewBox="0 0 24 24"><path d="M8 3l4 3 4-3"/><path d="M8 3v4l-5 8h18l-5-8V3"/><path d="M6 21h12"/></svg>
+      衣柜</button>
+    <button class="tb" data-t="trend">
+      <svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 4-6 5 5"/><path d="M3 21h18"/></svg>
+      趋势</button>
+    <button class="tb" data-t="me">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4s6.3 1.8 7.5 5.4"/></svg>
+      我的</button>
+  </div>
+</nav>
+
+<div id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+// 变帅 · 衣柜与每日打卡（全本地，照片零上传）
+
+const $ = s => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x != null) e.textContent = x; return e; };
+const today = () => { const d = new Date(); const p = n => String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); };
+const WD = ['周日','周一','周二','周三','周四','周五','周六'];
+function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('on'), 1900); }
+
+// 存储
+const LS = {
+  profile: 'fitme.profile.v1',
+  logs: 'fitme.logs.v1',
+  looks: 'fitme.looks.v1'
+};
+const loadJSON = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch(e){ return d; } };
+const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+let PROFILE = loadJSON(LS.profile, { height: '', weight: '', age: '', goal: '精致', style: '干净' });
+let LOGS = loadJSON(LS.logs, {});          // { 'YYYY-MM-DD': {weight, sleep, water, sport, metrics} }
+let LOOKS = loadJSON(LS.looks, []);        // 最近穿搭记录 [{date, ids}]
+
+// IndexedDB
+let DB = null;
+function openDB(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('fitme', 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'date' });
+      if(!db.objectStoreNames.contains('closet')) db.createObjectStore('closet', { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function idb(store, mode){
+  return DB.transaction(store, mode).objectStore(store);
+}
+const idbPut = (store, val) => new Promise((res, rej) => { const q = idb(store,'readwrite').put(val); q.onsuccess = () => res(); q.onerror = () => rej(q.error); });
+const idbGet = (store, key) => new Promise((res, rej) => { const q = idb(store,'readonly').get(key); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const idbAll = (store) => new Promise((res, rej) => { const q = idb(store,'readonly').getAll(); q.onsuccess = () => res(q.result || []); q.onerror = () => rej(q.error); });
+const idbDel = (store, key) => new Promise((res, rej) => { const q = idb(store,'readwrite').delete(key); q.onsuccess = () => res(); q.onerror = () => rej(q.error); });
+const idbClear = (store) => new Promise((res, rej) => { const q = idb(store,'readwrite').clear(); q.onsuccess = () => res(); q.onerror = () => rej(q.error); });
+
+// 图片处理
+function fileToBlob(file, maxW, quality){
+  return new Promise((res, rej) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width);
+        const w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        c.toBlob(b => b ? res(b) : rej(new Error('压缩失败')), 'image/jpeg', quality || .82);
+      };
+      img.onerror = () => rej(new Error('图片读取失败'));
+      img.src = fr.result;
+    };
+    fr.onerror = () => rej(new Error('文件读取失败'));
+    fr.readAsDataURL(file);
+  });
+}
+function blobURL(blob){ return URL.createObjectURL(blob); }
+
+// 本地图像分析
+// 只在本机 canvas 上算像素，没有任何上传
+function analyzeBlob(blob){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const W = 200, H = Math.round(200 * img.height / img.width) || 200;
+      const c = document.createElement('canvas'); c.width = W; c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, W, H);
+      const d = ctx.getImageData(0, 0, W, H).data;
+      URL.revokeObjectURL(url);
+
+      // 中心区域采样（人像照片主体通常居中）
+      const x0 = Math.floor(W*0.25), x1 = Math.floor(W*0.75);
+      const y0 = Math.floor(H*0.15), y1 = Math.floor(H*0.80);
+      let n = 0, sr = 0, sg = 0, sb = 0, skinN = 0;
+      let lumSum = 0, lumSq = 0, lumN = 0;
+      let hi = 0, lo = 0;
+
+      for(let y = y0; y < y1; y++){
+        for(let x = x0; x < x1; x++){
+          const i = (y*W + x) * 4;
+          const r = d[i], g = d[i+1], b = d[i+2];
+          const lum = 0.299*r + 0.587*g + 0.114*b;
+          lumSum += lum; lumSq += lum*lum; lumN++;
+          if(lum > 210) hi++;
+          if(lum < 45) lo++;
+          // YCbCr 肤色范围
+          const cb = 128 - 0.168736*r - 0.331264*g + 0.5*b;
+          const cr = 128 + 0.5*r - 0.418688*g - 0.081312*b;
+          if(cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173){
+            sr += r; sg += g; sb += b; skinN++;
+          }
+          n++;
+        }
+      }
+      const lumMean = lumSum / Math.max(1, lumN);
+      const lumStd = Math.sqrt(Math.max(0, lumSq / Math.max(1, lumN) - lumMean*lumMean));
+      const skinRatio = skinN / Math.max(1, n);
+
+      let R = 0, G = 0, B = 0;
+      if(skinN > 20){ R = sr/skinN; G = sg/skinN; B = sb/skinN; }
+      else { // 没检测到肤色，退回整体均值
+        let tr=0,tg=0,tb=0,tn=0;
+        for(let i=0;i<d.length;i+=4*7){ tr+=d[i]; tg+=d[i+1]; tb+=d[i+2]; tn++; }
+        R=tr/tn; G=tg/tn; B=tb/tn;
+      }
+      // HSV
+      const mx = Math.max(R,G,B), mn = Math.min(R,G,B);
+      const v = mx / 255;
+      const s = mx === 0 ? 0 : (mx - mn) / mx;
+      let hh = 0;
+      if(mx !== mn){
+        if(mx === R) hh = 60 * (((G - B) / (mx - mn)) % 6);
+        else if(mx === G) hh = 60 * ((B - R) / (mx - mn) + 2);
+        else hh = 60 * ((R - G) / (mx - mn) + 4);
+      }
+      if(hh < 0) hh += 360;
+
+      // 暖冷：R 与 B 的差
+      const warm = Math.round(R - B);
+      const tone = warm > 22 ? '暖' : warm < 6 ? '冷' : '中性';
+
+      res({
+        lum: Math.round(lumMean),
+        contrast: Math.round(lumStd),
+        sat: Math.round(s * 100),
+        hue: Math.round(hh),
+        warm,
+        tone,
+        skinRatio: Math.round(skinRatio * 100),
+        skin: [Math.round(R), Math.round(G), Math.round(B)],
+        hi: Math.round(hi / Math.max(1, lumN) * 100),
+        lo: Math.round(lo / Math.max(1, lumN) * 100),
+        score: 0
+      });
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('解码失败')); };
+    img.src = url;
+  });
+}
+
+// 由指标算气色分（0-100），纯启发式，仅用于看趋势
+function glowScore(m){
+  if(!m) return 0;
+  let s = 0;
+  s += Math.min(30, m.lum / 160 * 30);                 // 亮度
+  s += Math.min(24, m.sat / 45 * 24);                  // 血色饱和度
+  s += Math.min(20, m.contrast / 55 * 20);             // 层次
+  if(m.skinRatio >= 8 && m.skinRatio <= 55) s += 16;   // 构图主体合理
+  if(m.hi < 12) s += 5;                                // 没过度曝光
+  if(m.lo < 20) s += 5;                                // 没死黑
+  return Math.max(0, Math.min(100, Math.round(s)));
+}
+
+// 建议引擎
+function buildAdvice(m, log){
+  const A = [];
+  const push = (ic, col, t, d) => A.push({ ic, col, t, d });
+  if(!m){
+    push('📷', 'rgba(96,165,250,.16)', '先拍一张今天的照片', '正脸、自然光、不戴帽子。照片只存在这台设备里，用来算气色和记录变化。');
+    return A;
+  }
+  // 光线
+  if(m.lum < 75) push('💡', 'rgba(251,191,36,.16)', '光线偏暗，先补光再拍', '脸上一半在阴影里会让气色判断失真。面向窗户或加一盏灯，亮度落在 90–150 之间最准。');
+  else if(m.lum > 205) push('🌤', 'rgba(251,191,36,.16)', '过曝了，往后退一点', '高光区占比 ' + m.hi + '%，细节被吃掉。背对强光源再拍一张。');
+  // 气色
+  if(m.sat < 18) push('🩸', 'rgba(244,114,182,.16)', '血色偏淡，先查作息', '肤色饱和度只有 ' + m.sat + '%。连续两三天偏低，优先补睡眠和喝水，再考虑护肤。');
+  else if(m.sat > 52) push('🔥', 'rgba(244,114,182,.16)', '面色偏红，注意降火', '饱和度 ' + m.sat + '%，可能是熬夜、辛辣或刚运动完。今晚早点睡，多喝水。');
+  // 色调
+  if(m.tone === '暖' && m.warm > 40) push('🍋', 'rgba(251,191,36,.16)', '肤色偏黄，少吃糖少熬夜', '暖调差值 ' + m.warm + '。糖和熬夜会让肤色发黄，两周控糖通常能看出来。');
+  if(m.tone === '冷' && m.warm < 0) push('❄️', 'rgba(96,165,250,.16)', '肤色偏冷，多晒太阳', '自然光下脸色偏青，可能是久坐室内。每天户外 20 分钟，气色会明显不同。');
+  // 对比度
+  if(m.contrast < 22) push('🌫', 'rgba(167,139,250,.16)', '画面发灰，可能是镜头脏了', '对比度 ' + m.contrast + '，先擦一下镜头再拍，指标会正常很多。');
+  // 构图
+  if(m.skinRatio < 5) push('🔍', 'rgba(96,165,250,.16)', '离得太远，脸太小', '脸部像素占比 ' + m.skinRatio + '%，建议半身或更近，方便看清皮肤状态。');
+  else if(m.skinRatio > 60) push('📐', 'rgba(96,165,250,.16)', '离得太近，稍微退后', '脸部占比 ' + m.skinRatio + '%，退到能看见肩膀的距离更合适。');
+
+  // 体重趋势
+  const w = log && log.weight ? +log.weight : (PROFILE.weight ? +PROFILE.weight : 0);
+  if(w && PROFILE.height){
+    const h = +PROFILE.height / 100;
+    const bmi = w / (h*h);
+    if(bmi >= 24) push('⚖️', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，先控体脂', '目标' + (PROFILE.goal||'精致') + '。每天少 300 千卡 + 每周三次力量，脸型变化会比体重数字更早出现。');
+    else if(bmi < 18.5) push('🍚', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，偏瘦', '先把蛋白质吃够（每公斤体重 1.6g），再练肩背，穿衣服立刻显挺。');
+    else push('✅', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，体型在正常区间', '现在最划算的是练体态：每天靠墙站 5 分钟，肩颈打开后整个人显高 2 厘米。');
+  }
+  // 睡眠
+  if(log && log.sleep){
+    const sl = +log.sleep;
+    if(sl < 6.5) push('😴', 'rgba(167,139,250,.16)', '睡 ' + sl + ' 小时，太少了', '睡眠不足直接写在脸上：眼周发暗、皮肤发灰。今晚提前 40 分钟躺下，比任何护肤品都管用。');
+    else if(sl >= 7) push('🌙', 'rgba(52,211,153,.16)', '睡了 ' + sl + ' 小时，保持', '这个时长对皮肤修复最好。顺手把枕头套换洗一下，减少闭口。');
+  }
+  // 喝水 / 运动
+  if(log && log.water && +log.water < 1500) push('💧', 'rgba(96,165,250,.16)', '水喝少了', '今天 ' + log.water + 'ml，目标 2000ml。缺水最先显在嘴唇和眼下。');
+  if(log && log.sport && +log.sport >= 20) push('🏃', 'rgba(52,211,153,.16)', '运动 ' + log.sport + ' 分钟，加分', '运动后 1 小时是皮肤状态最好的窗口，记得趁这个时候拍照记录。');
+
+  if(A.length < 3){
+    push('✨', 'rgba(244,114,182,.16)', '今天状态不错', '保持现在的作息，重点是别熬夜。想更快见效就加一条：每天防晒，无论晴阴。');
+  }
+  return A.slice(0, 6);
+}
+
+// 建议卡：单独抽出来，方便填数据后局部刷新而不重绘整页
+function adviceCard(m, log){
+  const c = el('div', 'card');
+  const sh = el('div', 'secH');
+  sh.appendChild(el('div', 'bar'));
+  sh.appendChild(el('span', null, '今日建议'));
+  sh.appendChild(el('span', 'r', '本地规则生成'));
+  c.appendChild(sh);
+  buildAdvice(m, Object.assign({}, log, { shot: !!m })).forEach(a => {
+    const r = el('div', 'adv');
+    const i = el('div', 'advI', a.ic);
+    i.style.background = a.col;
+    const b = el('div', 'advB');
+    b.appendChild(el('div', 'advT', a.t));
+    b.appendChild(el('div', 'advD', a.d));
+    r.append(i, b);
+    c.appendChild(r);
+  });
+  return c;
+}
+
+// 穿搭推荐
+const NEUTRAL = ['黑','白','灰','米','藏青','卡其','牛仔','棕','驼'];
+const isNeutral = c => NEUTRAL.some(n => (c||'').includes(n));
+const SEASON_OF_MONTH = m => (m >= 3 && m <= 5) ? '春' : (m >= 6 && m <= 8) ? '夏' : (m >= 9 && m <= 11) ? '秋' : '冬';
+
+function pickLook(closet, occasion, temp){
+  const month = new Date().getMonth() + 1;
+  const season = SEASON_OF_MONTH(month);
+  const ok = c => {
+    if(c.season && c.season !== '四季' && c.season !== season) return false;
+    if(c.occasion && c.occasion !== '都可以' && occasion && c.occasion !== occasion) return false;
+    return true;
+  };
+  const pool = closet.filter(ok);
+  const tops = pool.filter(c => c.cat === '上装');
+  const bottoms = pool.filter(c => c.cat === '下装');
+  const shoes = pool.filter(c => c.cat === '鞋');
+  const outer = pool.filter(c => c.cat === '外套');
+
+  // 最近 3 天穿过的 id，尽量避开
+  const recent = new Set();
+  LOOKS.slice(-3).forEach(l => (l.ids || []).forEach(i => recent.add(i)));
+
+  const pick = arr => {
+    if(!arr.length) return null;
+    const fresh = arr.filter(x => !recent.has(x.id));
+    const src = fresh.length ? fresh : arr;
+    return src[Math.floor(Math.random() * src.length)];
+  };
+
+  let top = pick(tops), bot = pick(bottoms), shoe = pick(shoes), out = null;
+  if(temp != null && temp <= 12) out = pick(outer);
+
+  // 配色：如果上装是彩色，下装尽量中性；反之亦然
+  if(top && bot){
+    const tN = isNeutral(top.color), bN = isNeutral(bot.color);
+    if(!tN && !bN){
+      const alt = bottoms.find(x => isNeutral(x.color) && x.id !== bot.id);
+      if(alt) bot = alt;
+    }
+  }
+
+  const parts = [top, bot, shoe, out].filter(Boolean);
+  const why = [];
+  if(top && bot){
+    if(isNeutral(top.color) && isNeutral(bot.color)) why.push('中性色打底，稳但不出错');
+    else if(isNeutral(top.color) || isNeutral(bot.color)) why.push('一彩色一中性，重点清楚');
+    else why.push('同色系搭配，视觉拉长');
+  }
+  if(out) why.push('今天温度低，加一件外套');
+  if(parts.some(p => recent.has(p.id))) why.push('衣柜里可选的不多，先轮换着穿');
+  if(!parts.length) why.push('衣柜还没有合适的单品，先去「衣柜」加几件');
+
+  return { parts, why: why.join('；') + '。', season, occasion };
+}
+
+// 视图
+let TAB = 'today';
+let TODAY_PHOTO = null;    // {date, blob, metrics}
+let CLOSET = [];
+
+function paintHead(){
+  const d = new Date();
+  $('#hDate').textContent = (d.getMonth()+1) + '/' + d.getDate() + ' ' + WD[d.getDay()];
+  let n = 0;
+  const t = new Date();
+  for(;;){
+    const p = n => String(n).padStart(2,'0');
+    const k = t.getFullYear()+'-'+p(t.getMonth()+1)+'-'+p(t.getDate());
+    if(LOGS[k] && LOGS[k].shot) n++;
+    else break;
+    t.setDate(t.getDate() - 1);
+    if(n > 999) break;
+  }
+  $('#streak').textContent = '连续 ' + n + ' 天';
+}
+
+async function paint(){
+  paintHead();
+  const app = $('#app');
+  app.textContent = '';
+  if(TAB === 'today') await viewToday(app);
+  else if(TAB === 'closet') await viewCloset(app);
+  else if(TAB === 'trend') await viewTrend(app);
+  else viewMe(app);
+}
+
+// 今日
+async function viewToday(app){
+  const k = today();
+  TODAY_PHOTO = await idbGet('photos', k).catch(() => null);
+  const log = LOGS[k] || {};
+
+  // 照片卡
+  const c1 = el('div', 'card');
+  const sh = el('div', 'secH');
+  const bar = el('div', 'bar'); sh.appendChild(bar);
+  sh.appendChild(el('span', null, '今日照片'));
+  sh.appendChild(el('span', 'r', TODAY_PHOTO ? '已打卡' : '必做'));
+  c1.appendChild(sh);
+
+  const box = el('div', 'shotBox' + (TODAY_PHOTO ? ' has' : ''));
+  if(TODAY_PHOTO){
+    const img = el('img');
+    img.src = blobURL(TODAY_PHOTO.blob);
+    img.alt = '今日照片';
+    box.appendChild(img);
+    const tg = el('div', 'shotTag', '本地 · 未上传');
+    box.appendChild(tg);
+  }else{
+    const e = el('div', 'shotEmpty');
+    e.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8 5l1.4-2h5.2L16 5"/></svg><br>今天还没拍照<br><span style="font-size:11px;color:#4a4460">正脸 · 自然光 · 不戴帽子</span>';
+    box.appendChild(e);
+  }
+  c1.appendChild(box);
+
+  const acts = el('div', 'shotAct');
+  const bShot = el('button', 'btn p', TODAY_PHOTO ? '重拍' : '上传 / 拍照');
+  bShot.onclick = () => pickPhoto();
+  acts.appendChild(bShot);
+  if(TODAY_PHOTO){
+    const bDel = el('button', 'btn g', '删除');
+    bDel.onclick = async () => {
+      if(!confirm('删除今天的照片？')) return;
+      await idbDel('photos', k);
+      toast('已删除'); paint();
+    };
+    acts.appendChild(bDel);
+  }
+  c1.appendChild(acts);
+
+  // 指标
+  if(TODAY_PHOTO && TODAY_PHOTO.metrics){
+    const m = TODAY_PHOTO.metrics;
+    const g = el('div', 'metrics');
+    const items = [
+      ['气色', glowScore(m), '分', 'var(--pink)'],
+      ['亮度', m.lum, '', 'var(--gold)'],
+      ['饱和', m.sat, '%', 'var(--violet)'],
+      ['色调', m.tone, '', 'var(--sky)']
+    ];
+    items.forEach(([kk, v, u, col]) => {
+      const d = el('div', 'metric');
+      const vv = el('div', 'v', String(v) + (u ? '' : ''));
+      vv.style.color = col;
+      d.appendChild(vv);
+      const kk2 = el('div', 'k', kk);
+      d.appendChild(kk2);
+      if(u){ const uu = el('div', 'u', u); d.appendChild(uu); }
+      g.appendChild(d);
+    });
+    c1.appendChild(g);
+  }
+  app.appendChild(c1);
+
+  // 建议
+  const c2 = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, log);
+  c2.id = 'advCard';
+  app.appendChild(c2);
+
+  // 穿搭
+  const c3 = el('div', 'card');
+  const sh3 = el('div', 'secH');
+  sh3.appendChild(el('div', 'bar'));
+  sh3.appendChild(el('span', null, '今日穿搭'));
+  const bRe = el('button', 'btn g sm', '换一套');
+  bRe.style.marginLeft = 'auto';
+  sh3.appendChild(bRe);
+  c3.appendChild(sh3);
+
+  let occ = (log.occ || '工作');
+  const occRow = el('div', 'chips');
+  ['工作','社交','运动','休息'].forEach(o => {
+    const ch = el('button', 'chip' + (o === occ ? ' on' : ''), o);
+    ch.onclick = () => { LOGS[k] = Object.assign(LOGS[k] || {}, { occ: o }); saveJSON(LS.logs, LOGS); paint(); };
+    occRow.appendChild(ch);
+  });
+  occRow.style.marginBottom = '11px';
+  c3.appendChild(occRow);
+
+  const temp = log.temp ? +log.temp : null;
+  const look = pickLook(CLOSET, occ, temp);
+  if(look.parts.length){
+    const box2 = el('div', 'look');
+    look.parts.forEach(p => {
+      const it = el('div', 'lookItem');
+      if(p.blob){
+        const im = el('img'); im.src = blobURL(p.blob); im.alt = p.name;
+        it.appendChild(im);
+      }else{
+        it.appendChild(el('div', 'lookPh', p.cat === '鞋' ? '👟' : p.cat === '外套' ? '🧥' : p.cat === '下装' ? '👖' : '👕'));
+      }
+      it.appendChild(el('div', 'n', p.name));
+      it.appendChild(el('div', 'c', (p.color || '') + (p.cat ? ' · ' + p.cat : '')));
+      box2.appendChild(it);
+    });
+    c3.appendChild(box2);
+    c3.appendChild(el('div', 'lookWhy', look.why));
+    // 记录这套
+    bRe.onclick = () => {
+      const nl = pickLook(CLOSET, occ, temp);
+      LOOKS.push({ date: k, ids: nl.parts.map(x => x.id) });
+      if(LOOKS.length > 60) LOOKS = LOOKS.slice(-60);
+      saveJSON(LS.looks, LOOKS);
+      paint();
+    };
+  }else{
+    c3.appendChild(el('div', 'empty', '衣柜还是空的\n去「衣柜」加几件上装和下装，这里就能自动配'));
+  }
+  app.appendChild(c3);
+
+  // 打卡数据
+  const c4 = el('div', 'card');
+  const sh4 = el('div', 'secH');
+  sh4.appendChild(el('div', 'bar'));
+  sh4.appendChild(el('span', null, '今日数据'));
+  sh4.appendChild(el('span', 'r', '可不填'));
+  c4.appendChild(sh4);
+
+  const fields = [
+    ['weight', '体重', 'kg', 'number'],
+    ['sleep', '睡眠', '小时', 'number'],
+    ['water', '喝水', 'ml', 'number'],
+    ['sport', '运动', '分钟', 'number']
+  ];
+  fields.forEach(([key, lab, unit, type]) => {
+    const r = el('div', 'row');
+    r.appendChild(el('div', 'k', lab + '（' + unit + '）'));
+    const inp = el('input');
+    inp.type = type; inp.value = log[key] != null ? log[key] : '';
+    inp.style.cssText = 'width:96px;text-align:right;padding:7px 10px;font-size:14px';
+    inp.placeholder = '—';
+    inp.onchange = () => {
+      LOGS[k] = Object.assign(LOGS[k] || {}, { [key]: inp.value ? +inp.value : '' });
+      saveJSON(LS.logs, LOGS);
+      const old = document.getElementById('advCard');
+      if(old){
+        const nc = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, LOGS[k]);
+        nc.id = 'advCard';
+        old.replaceWith(nc);
+      }
+    };
+    r.appendChild(inp);
+    c4.appendChild(r);
+  });
+  app.appendChild(c4);
+}
+
+async function pickPhoto(){
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*';
+  inp.capture = 'user';
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if(!f) return;
+    try{
+      toast('处理中…');
+      const blob = await fileToBlob(f, 720, .82);
+      const metrics = await analyzeBlob(blob);
+      metrics.score = glowScore(metrics);
+      const k = today();
+      await idbPut('photos', { date: k, blob, metrics, ts: Date.now() });
+      LOGS[k] = Object.assign(LOGS[k] || {}, { shot: true });
+      saveJSON(LS.logs, LOGS);
+      toast('已保存到本机');
+      paint();
+    }catch(e){
+      toast('失败：' + e.message);
+    }
+  };
+  inp.click();
+}
+
+// 衣柜
+async function viewCloset(app){
+  CLOSET = await idbAll('closet').catch(() => []);
+  const c1 = el('div', 'card');
+  const sh = el('div', 'secH');
+  sh.appendChild(el('div', 'bar'));
+  sh.appendChild(el('span', null, '我的衣柜'));
+  sh.appendChild(el('span', 'r', CLOSET.length + ' 件'));
+  c1.appendChild(sh);
+
+  if(!CLOSET.length){
+    c1.appendChild(el('div', 'empty', '还没有衣服\n点下面按钮加第一件，拍照或不拍照都行'));
+  }else{
+    const g = el('div', 'grid');
+    CLOSET.sort((a,b) => (b.ts||0) - (a.ts||0)).forEach(it => {
+      const d = el('div', 'cl');
+      if(it.blob){
+        const im = el('img'); im.src = blobURL(it.blob); im.alt = it.name;
+        d.appendChild(im);
+      }else{
+        d.appendChild(el('div', 'clPh', it.cat === '鞋' ? '👟' : it.cat === '外套' ? '🧥' : it.cat === '下装' ? '👖' : it.cat === '配饰' ? '🧢' : '👕'));
+      }
+      const b = el('div', 'clB');
+      b.appendChild(el('div', 'clN', it.name || '未命名'));
+      b.appendChild(el('div', 'clT', [it.cat, it.color, it.season].filter(Boolean).join(' · ')));
+      d.appendChild(b);
+      const x = el('div', 'clDel', '×');
+      x.onclick = async ev => {
+        ev.stopPropagation();
+        if(!confirm('删除「' + (it.name||'这件') + '」？')) return;
+        await idbDel('closet', it.id);
+        toast('已删除'); paint();
+      };
+      d.appendChild(x);
+      d.onclick = () => editItem(it);
+      g.appendChild(d);
+    });
+    c1.appendChild(g);
+  }
+  app.appendChild(c1);
+
+  const bAdd = el('button', 'btn p', '＋ 添加一件');
+  bAdd.style.width = '100%';
+  bAdd.onclick = () => editItem(null);
+  app.appendChild(bAdd);
+}
+
+let DRAFT = null;
+function editItem(it){
+  DRAFT = it ? Object.assign({}, it) : { id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6), name: '', cat: '上装', color: '', season: '四季', occasion: '都可以', blob: null };
+  const sheet = $('#sheet');
+  sheet.textContent = '';
+
+  const h = el('div', 'sheetH');
+  h.appendChild(el('h3', null, it ? '编辑单品' : '添加单品'));
+  const x = el('button', 'x', '×'); x.onclick = closeModal;
+  h.appendChild(x);
+  sheet.appendChild(h);
+
+  const pk = el('div', 'pickImg');
+  if(DRAFT.blob){
+    const im = el('img'); im.src = blobURL(DRAFT.blob); pk.appendChild(im);
+  }else{
+    pk.textContent = '点击拍照或选图（可跳过）';
+  }
+  pk.onclick = () => {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = async () => {
+      const f = inp.files && inp.files[0]; if(!f) return;
+      const b = await fileToBlob(f, 600, .8);
+      DRAFT.blob = b;
+      pk.textContent = '';
+      const im = el('img'); im.src = blobURL(b); pk.appendChild(im);
+    };
+    inp.click();
+  };
+  sheet.appendChild(pk);
+
+  const fName = mkField('名称', 'text', '例如：白色圆领T恤', DRAFT.name, v => DRAFT.name = v);
+  sheet.appendChild(fName);
+
+  sheet.appendChild(mkChips('类别', ['上装','下装','外套','鞋','配饰'], DRAFT.cat, v => DRAFT.cat = v));
+  sheet.appendChild(mkField('颜色', 'text', '例如：米白 / 藏青', DRAFT.color, v => DRAFT.color = v));
+  sheet.appendChild(mkChips('季节', ['四季','春','夏','秋','冬'], DRAFT.season, v => DRAFT.season = v));
+  sheet.appendChild(mkChips('场合', ['都可以','工作','社交','运动','休息'], DRAFT.occasion, v => DRAFT.occasion = v));
+
+  const acts = el('div', 'shotAct');
+  const bSave = el('button', 'btn p', '保存');
+  bSave.onclick = async () => {
+    if(!DRAFT.name.trim()){ toast('给这件起个名字'); return; }
+    DRAFT.ts = Date.now();
+    await idbPut('closet', DRAFT);
+    closeModal(); toast('已保存'); paint();
+  };
+  acts.appendChild(bSave);
+  sheet.appendChild(acts);
+
+  $('#modal').hidden = false;
+
+  function mkField(label, type, ph, val, onChange){
+    const box = el('div', 'f');
+    box.appendChild(el('label', null, label));
+    const inp = el('input');
+    inp.type = type; inp.placeholder = ph; inp.value = val || '';
+    inp.oninput = () => onChange(inp.value);
+    box.appendChild(inp);
+    return box;
+  }
+  function mkChips(label, opts, cur, onChange){
+    const box = el('div', 'f');
+    box.appendChild(el('label', null, label));
+    const wrap = el('div', 'chips');
+    opts.forEach(o => {
+      const b = el('button', 'chip' + (o === cur ? ' on' : ''), o);
+      b.onclick = () => {
+        onChange(o);
+        wrap.querySelectorAll('.chip').forEach(c => c.classList.remove('on'));
+        b.classList.add('on');
+      };
+      wrap.appendChild(b);
+    });
+    box.appendChild(wrap);
+    return box;
+  }
+}
+
+// 趋势
+async function viewTrend(app){
+  const photos = (await idbAll('photos').catch(() => [])).sort((a,b) => a.date < b.date ? 1 : -1);
+  const c1 = el('div', 'card');
+  const sh = el('div', 'secH');
+  sh.appendChild(el('div', 'bar'));
+  sh.appendChild(el('span', null, '最近打卡'));
+  sh.appendChild(el('span', 'r', photos.length + ' 张'));
+  c1.appendChild(sh);
+
+  if(!photos.length){
+    c1.appendChild(el('div', 'empty', '还没有照片记录\n每天拍一张，才能看出变化'));
+  }else{
+    const days = el('div', 'days');
+    photos.slice(0, 14).forEach(p => {
+      const d = el('div', 'day' + (p.date === today() ? ' today' : ''));
+      const im = el('img'); im.src = blobURL(p.blob); im.alt = p.date;
+      d.appendChild(im);
+      d.appendChild(el('div', 'd', p.date.slice(5).replace('-', '/')));
+      d.onclick = () => showDay(p);
+      days.appendChild(d);
+    });
+    c1.appendChild(days);
+  }
+  app.appendChild(c1);
+
+  // 折线
+  const series = photos.slice(0, 14).reverse().map(p => ({
+    d: p.date.slice(5).replace('-','/'),
+    glow: glowScore(p.metrics),
+    lum: p.metrics ? p.metrics.lum : 0
+  }));
+  if(series.length >= 2){
+    const c2 = el('div', 'card');
+    const sh2 = el('div', 'secH');
+    sh2.appendChild(el('div', 'bar'));
+    sh2.appendChild(el('span', null, '气色趋势'));
+    sh2.appendChild(el('span', 'r', '越高越好'));
+    c2.appendChild(sh2);
+    c2.appendChild(svgChart(series));
+    const lg = el('div', 'legend');
+    lg.innerHTML = '<span><i style="background:#f472b6"></i>气色分</span><span><i style="background:#60a5fa"></i>亮度</span>';
+    c2.appendChild(lg);
+    app.appendChild(c2);
+  }else if(photos.length === 1){
+    const c2 = el('div', 'card');
+    const sh2 = el('div', 'secH');
+    sh2.appendChild(el('div', 'bar'));
+    sh2.appendChild(el('span', null, '气色趋势'));
+    c2.appendChild(sh2);
+    c2.appendChild(el('div', 'empty', '再打卡一天就能看到曲线\n单张照片没有可比性，明天再来'));
+    app.appendChild(c2);
+  }
+
+  // 体重趋势
+  const wkeys = Object.keys(LOGS).filter(k => LOGS[k].weight).sort();
+  if(wkeys.length >= 2){
+    const c3 = el('div', 'card');
+    const sh3 = el('div', 'secH');
+    sh3.appendChild(el('div', 'bar'));
+    sh3.appendChild(el('span', null, '体重'));
+    c3.appendChild(sh3);
+    const pts = wkeys.slice(-14).map(k => ({ d: k.slice(5).replace('-','/'), w: +LOGS[k].weight }));
+    c3.appendChild(svgChart(pts.map(p => ({ d: p.d, glow: p.w * 10, lum: 0 })), true));
+    app.appendChild(c3);
+  }
+}
+
+function svgChart(series, isWeight){
+  const W = 320, H = 110, pad = 14;
+  const max = Math.max(...series.map(s => Math.max(s.glow, s.lum))) || 100;
+  const min = Math.min(...series.map(s => Math.min(s.glow, s.lum)));
+  const lo = isWeight ? Math.min(...series.map(s => s.glow)) - 5 : 0;
+  const hi = isWeight ? Math.max(...series.map(s => s.glow)) + 5 : Math.max(max, 10);
+  const x = i => pad + i * (W - pad*2) / Math.max(1, series.length - 1);
+  const y = v => H - pad - (v - lo) / Math.max(1, hi - lo) * (H - pad*2);
+  const path = key => series.map((s, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(s[key]).toFixed(1)).join(' ');
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.setAttribute('class', 'chart');
+  svg.innerHTML =
+    '<defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#f472b6" stop-opacity=".35"/><stop offset="1" stop-color="#f472b6" stop-opacity="0"/>' +
+    '</linearGradient></defs>' +
+    '<path d="' + path('glow') + ' L' + x(series.length-1) + ' ' + (H-pad) + ' L' + x(0) + ' ' + (H-pad) + ' Z" fill="url(#g1)"/>' +
+    '<path d="' + path('glow') + '" fill="none" stroke="#f472b6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    (isWeight ? '' : '<path d="' + path('lum') + '" fill="none" stroke="#60a5fa" stroke-width="1.4" stroke-dasharray="3 3" stroke-linecap="round"/>') +
+    series.map((s, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(s.glow).toFixed(1) + '" r="2.6" fill="#f472b6"/>').join('');
+  return svg;
+}
+
+function showDay(p){
+  const sheet = $('#sheet');
+  sheet.textContent = '';
+  const h = el('div', 'sheetH');
+  h.appendChild(el('h3', null, p.date));
+  const x = el('button', 'x', '×'); x.onclick = closeModal;
+  h.appendChild(x);
+  sheet.appendChild(h);
+  const im = el('img');
+  im.src = blobURL(p.blob);
+  im.style.cssText = 'width:100%;border-radius:14px;display:block';
+  sheet.appendChild(im);
+  if(p.metrics){
+    const m = p.metrics;
+    const g = el('div', 'metrics');
+    [['气色', glowScore(m)], ['亮度', m.lum], ['饱和', m.sat + '%'], ['色调', m.tone]].forEach(([k,v]) => {
+      const d = el('div', 'metric');
+      d.appendChild(el('div', 'v', String(v)));
+      d.appendChild(el('div', 'k', k));
+      g.appendChild(d);
+    });
+    sheet.appendChild(g);
+  }
+  $('#modal').hidden = false;
+}
+
+// 我的
+function viewMe(app){
+  const c1 = el('div', 'card');
+  const sh = el('div', 'secH');
+  sh.appendChild(el('div', 'bar'));
+  sh.appendChild(el('span', null, '基础信息'));
+  c1.appendChild(sh);
+
+  [['height','身高','cm'],['weight','体重','kg'],['age','年龄','岁']].forEach(([k,lab,u]) => {
+    const r = el('div', 'row');
+    r.appendChild(el('div', 'k', lab));
+    const inp = el('input');
+    inp.type = 'number'; inp.value = PROFILE[k] || '';
+    inp.placeholder = u;
+    inp.style.cssText = 'width:100px;text-align:right;padding:7px 10px;font-size:14px';
+    inp.onchange = () => { PROFILE[k] = inp.value; saveJSON(LS.profile, PROFILE); toast('已保存'); };
+    r.appendChild(inp);
+    c1.appendChild(r);
+  });
+
+  const rGoal = el('div', 'row');
+  rGoal.appendChild(el('div', 'k', '目标'));
+  const gs = el('div', 'chips');
+  ['精致','增肌','减脂','松弛'].forEach(g => {
+    const b = el('button', 'chip' + (PROFILE.goal === g ? ' on' : ''), g);
+    b.onclick = () => { PROFILE.goal = g; saveJSON(LS.profile, PROFILE); paint(); };
+    gs.appendChild(b);
+  });
+  rGoal.appendChild(gs);
+  c1.appendChild(rGoal);
+  app.appendChild(c1);
+
+  // 隐私
+  const c2 = el('div', 'card');
+  const sh2 = el('div', 'secH');
+  sh2.appendChild(el('div', 'bar'));
+  sh2.appendChild(el('span', null, '隐私：照片去哪了'));
+  c2.appendChild(sh2);
+
+  const ul = el('ul', 'privacy');
+  const pts = [
+    ['照片从没离开这台设备', '选图后用 <code>canvas</code> 在本机压缩、在本机算像素，存进浏览器自己的 <code>IndexedDB</code>。全程没有一次网络请求——页面带 CSP <code>connect-src \'none\'</code>，浏览器会直接拒绝上传。你可以按 F12 打开 Network，拍照前后对比，请求数始终是 0。'],
+    ['没有任何服务器和账号', '这个页面是纯静态文件，没有后端、没有登录、没有云同步。开发者（包括我）拿不到你的任何一张照片。'],
+    ['不引入任何第三方代码', '没有统计脚本、没有字体 CDN、没有分析 SDK、没有广告位。全部逻辑就在这一个文件里，可以逐行读。'],
+    ['照片只存压缩后的小图', '原图不会保留，统一缩到最长边 720px、JPEG 质量 0.82 再存，既省空间也减少泄露面。'],
+    ['你可以随时全删', '下面有「清除所有数据」，一键删掉全部照片、衣柜和记录，删完不可恢复，也没有云端副本。'],
+    ['本机层面的风险要自己防', '如果这台电脑中了木马、浏览器装了能读所有页面的扩展、或者有人直接用你的账号打开浏览器，任何网页都挡不住。建议：给系统账号设密码、别装来路不明的扩展、公用电脑上别打卡。']
+  ];
+  pts.forEach(([t, d]) => {
+    const li = el('li');
+    li.appendChild(el('b', null, t));
+    li.appendChild(document.createElement('br'));
+    const sp = el('span');
+    sp.innerHTML = d;
+    li.appendChild(sp);
+    ul.appendChild(li);
+  });
+  c2.appendChild(ul);
+  app.appendChild(c2);
+
+  // 数据管理
+  const c3 = el('div', 'card');
+  const sh3 = el('div', 'secH');
+  sh3.appendChild(el('div', 'bar'));
+  sh3.appendChild(el('span', null, '数据'));
+  c3.appendChild(sh3);
+
+  const r1 = el('div', 'row');
+  r1.appendChild(el('div', 'k', '打卡天数'));
+  r1.appendChild(el('div', 'v', String(Object.keys(LOGS).filter(k => LOGS[k].shot).length) + ' 天'));
+  c3.appendChild(r1);
+
+  const r2 = el('div', 'row');
+  r2.appendChild(el('div', 'k', '衣柜单品'));
+  r2.appendChild(el('div', 'v', String(CLOSET.length) + ' 件'));
+  c3.appendChild(r2);
+
+  const acts = el('div', 'shotAct');
+  const bExp = el('button', 'btn g', '导出记录');
+  bExp.onclick = exportData;
+  const bClr = el('button', 'btn d', '清除所有数据');
+  bClr.onclick = clearAll;
+  acts.append(bExp, bClr);
+  c3.appendChild(acts);
+  app.appendChild(c3);
+
+  const c4 = el('div', 'card');
+  const sh4 = el('div', 'secH');
+  sh4.appendChild(el('div', 'bar'));
+  sh4.appendChild(el('span', null, '说明'));
+  c4.appendChild(sh4);
+  const note = el('div', 'privacy');
+  note.style.fontSize = '11.5px';
+  note.textContent = '所有建议由本地规则根据照片的亮度、饱和度、色调和你的记录生成，不构成医疗建议。身体不适请就医。气色分只用于看自己的变化趋势，不能横向比较。';
+  c4.appendChild(note);
+  app.appendChild(c4);
+}
+
+function exportData(){
+  const data = {
+    exported: new Date().toISOString(),
+    profile: PROFILE,
+    logs: LOGS,
+    looks: LOOKS,
+    note: '照片与衣柜图片不包含在此文件中（它们在 IndexedDB 里，不会导出）'
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fitme-' + today() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  toast('已导出（不含照片）');
+}
+
+async function clearAll(){
+  if(!confirm('这会删除全部照片、衣柜和记录，且无法恢复。继续？')) return;
+  if(!confirm('最后确认一次：真的全删？')) return;
+  await idbClear('photos');
+  await idbClear('closet');
+  localStorage.removeItem(LS.profile);
+  localStorage.removeItem(LS.logs);
+  localStorage.removeItem(LS.looks);
+  PROFILE = { height:'', weight:'', age:'', goal:'精致', style:'干净' };
+  LOGS = {}; LOOKS = []; CLOSET = [];
+  toast('已全部清除');
+  paint();
+}
+
+// 交互
+const TB = ['today','closet','trend','me'];
+function moveSlider(){
+  const i = TB.indexOf(TAB);
+  $('#tbSlider').style.transform = 'translateX(' + (i * 100) + '%)';
+}
+document.querySelectorAll('.tb').forEach(b => {
+  b.onclick = () => {
+    TAB = b.dataset.t;
+    document.querySelectorAll('.tb').forEach(x => x.classList.toggle('on', x === b));
+    moveSlider();
+    paint();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+});
+function closeModal(){ $('#modal').hidden = true; $('#sheet').textContent = ''; }
+$('#modal').addEventListener('click', e => { if(e.target.id === 'modal') closeModal(); });
+
+// 启动
+(async function boot(){
+  if(!(window.crypto && crypto.subtle)){
+    document.body.textContent = '当前环境不支持必要的浏览器能力，请用 https 或 localhost 打开。';
+    return;
+  }
+  try{
+    DB = await openDB();
+  }catch(e){
+    document.body.textContent = '本地存储不可用（可能是隐私模式）：' + e.message;
+    return;
+  }
+  CLOSET = await idbAll('closet').catch(() => []);
+  moveSlider();
+  paint();
+  if('serviceWorker' in navigator && location.protocol !== 'file:'){
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
