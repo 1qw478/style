@@ -1,0 +1,15 @@
+{
+  "name": "变帅 · 衣柜与每日打卡",
+  "short_name": "变帅",
+  "description": "本地衣柜、每日照片打卡、穿搭推荐与变帅健康建议。照片只存在本机。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0910",
+  "theme_color": "#0a0910",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
