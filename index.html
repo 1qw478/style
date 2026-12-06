@@ -186,6 +186,9 @@ h1{margin:0;font-size:25px;font-weight:800;letter-spacing:-.5px;
 .chip{font-size:11.5px;padding:5px 11px;border-radius:99px;background:rgba(255,255,255,.05);
   border:1px solid var(--line);color:var(--mu);transition:.16s}
 .chip.on{background:rgba(244,114,182,.16);border-color:rgba(244,114,182,.45);color:#fbcfe8;font-weight:600}
+.partRow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 11px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.partRow::-webkit-scrollbar{display:none}
+.partRow .chip{flex:0 0 auto;white-space:nowrap}
 .pickImg{width:100%;aspect-ratio:4/3;border-radius:13px;object-fit:cover;background:#151320;
   border:1px dashed var(--line2);display:flex;align-items:center;justify-content:center;
   color:var(--dim);font-size:12.5px;margin-bottom:11px;cursor:pointer;overflow:hidden}
@@ -261,10 +264,11 @@ let LOOKS = loadJSON(LS.looks, []);        // 最近穿搭记录 [{date, ids}]
 let DB = null;
 function openDB(){
   return new Promise((res, rej) => {
-    const r = indexedDB.open('fitme', 1);
+    const r = indexedDB.open('fitme', 2);
     r.onupgradeneeded = () => {
       const db = r.result;
-      if(!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'date' });
+      if(db.objectStoreNames.contains('photos')) db.deleteObjectStore('photos');
+      db.createObjectStore('photos', { keyPath: 'id' });
       if(!db.objectStoreNames.contains('closet')) db.createObjectStore('closet', { keyPath: 'id' });
     };
     r.onsuccess = () => res(r.result);
@@ -316,12 +320,16 @@ function analyzeBlob(blob){
       const d = ctx.getImageData(0, 0, W, H).data;
       URL.revokeObjectURL(url);
 
-      // 中心区域采样（人像照片主体通常居中）
-      const x0 = Math.floor(W*0.25), x1 = Math.floor(W*0.75);
-      const y0 = Math.floor(H*0.15), y1 = Math.floor(H*0.80);
+      // 中心区域采样（主体通常居中）
+      const x0 = Math.floor(W*0.22), x1 = Math.floor(W*0.78);
+      const y0 = Math.floor(H*0.12), y1 = Math.floor(H*0.86);
       let n = 0, sr = 0, sg = 0, sb = 0, skinN = 0;
       let lumSum = 0, lumSq = 0, lumN = 0;
       let hi = 0, lo = 0;
+      let edgeN = 0;
+      let skinLumSum = 0, skinLumSq = 0;
+      let brightN = 0, brightLum = 0, brightYellow = 0;
+      const buckets = new Array(12).fill(0);
 
       for(let y = y0; y < y1; y++){
         for(let x = x0; x < x1; x++){
@@ -331,11 +339,28 @@ function analyzeBlob(blob){
           lumSum += lum; lumSq += lum*lum; lumN++;
           if(lum > 210) hi++;
           if(lum < 45) lo++;
+          if(lum > 180){ brightN++; brightLum += lum; brightYellow += (r + g) / 2 - b; }
+          // 边缘：和左边一个像素比
+          if(x > x0){
+            const pl = 0.299*d[i-4] + 0.587*d[i-3] + 0.114*d[i-2];
+            if(Math.abs(lum - pl) > 26) edgeN++;
+          }
+          // 色相桶（只统计有饱和度的像素）
+          const mx0 = Math.max(r,g,b), mn0 = Math.min(r,g,b);
+          if(mx0 - mn0 > 26 && mx0 > 40){
+            let h0;
+            if(mx0 === r) h0 = 60 * (((g - b) / (mx0 - mn0)) % 6);
+            else if(mx0 === g) h0 = 60 * ((b - r) / (mx0 - mn0) + 2);
+            else h0 = 60 * ((r - g) / (mx0 - mn0) + 4);
+            if(h0 < 0) h0 += 360;
+            buckets[Math.min(11, Math.floor(h0 / 30))]++;
+          }
           // YCbCr 肤色范围
           const cb = 128 - 0.168736*r - 0.331264*g + 0.5*b;
           const cr = 128 + 0.5*r - 0.418688*g - 0.081312*b;
           if(cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173){
             sr += r; sg += g; sb += b; skinN++;
+            skinLumSum += lum; skinLumSq += lum*lum;
           }
           n++;
         }
@@ -353,7 +378,6 @@ function analyzeBlob(blob){
       }
       // HSV
       const mx = Math.max(R,G,B), mn = Math.min(R,G,B);
-      const v = mx / 255;
       const s = mx === 0 ? 0 : (mx - mn) / mx;
       let hh = 0;
       if(mx !== mn){
@@ -363,9 +387,15 @@ function analyzeBlob(blob){
       }
       if(hh < 0) hh += 360;
 
-      // 暖冷：R 与 B 的差
       const warm = Math.round(R - B);
       const tone = warm > 22 ? '暖' : warm < 6 ? '冷' : '中性';
+
+      // 肤色区域亮度标准差 → 色差/均匀度
+      const skinMean = skinN ? skinLumSum / skinN : 0;
+      const skinStd = skinN > 20 ? Math.sqrt(Math.max(0, skinLumSq/skinN - skinMean*skinMean)) : 0;
+      // 主色数量
+      const total = buckets.reduce((a,b) => a + b, 0) || 1;
+      const colorCount = buckets.filter(v => v / total > 0.06).length;
 
       res({
         lum: Math.round(lumMean),
@@ -378,6 +408,11 @@ function analyzeBlob(blob){
         skin: [Math.round(R), Math.round(G), Math.round(B)],
         hi: Math.round(hi / Math.max(1, lumN) * 100),
         lo: Math.round(lo / Math.max(1, lumN) * 100),
+        edge: Math.round(edgeN / Math.max(1, lumN) * 100),
+        colorCount,
+        brightLum: brightN ? Math.round(brightLum / brightN) : 0,
+        yellow: brightN ? Math.round(brightYellow / brightN) : 0,
+        skinStd: Math.round(skinStd),
         score: 0
       });
     };
@@ -400,62 +435,165 @@ function glowScore(m){
 }
 
 // 建议引擎
-function buildAdvice(m, log){
+// 打卡部位：每个部位有自己的分析维度与建议规则
+const PARTS = [
+  { id:'face',   name:'脸',   icon:'🙂', hint:'正脸或侧脸，自然光，不戴帽子' },
+  { id:'hair',   name:'头发', icon:'💇', hint:'头顶到发梢，正面或侧面' },
+  { id:'skin',   name:'皮肤', icon:'🖐', hint:'手背、手臂或脖子，光线均匀' },
+  { id:'body',   name:'身材', icon:'🧍', hint:'全身或半身，站直，背景干净' },
+  { id:'smile',  name:'笑容', icon:'😁', hint:'露齿笑，正面，别背光' },
+  { id:'outfit', name:'穿搭', icon:'👔', hint:'全身镜自拍，能看见鞋' },
+  { id:'priv',   name:'私处', icon:'🔒', hint:'只拍需要观察的部位，光线均匀，别开美颜', priv:true }
+];
+const partOf = id => PARTS.find(p => p.id === id) || PARTS[0];
+
+// 每个部位在指标卡里显示哪四个数
+function metricDefs(part, m){
+  const g = glowScore(m);
+  if(part === 'hair')  return [['发量感', m.lo, '%', 'var(--pink)'], ['纹理', m.contrast, '', 'var(--gold)'], ['光泽', m.hi, '%', 'var(--violet)'], ['发色', m.tone, '', 'var(--sky)']];
+  if(part === 'skin')  return [['均匀度', Math.max(0, 100 - m.skinStd), '分', 'var(--pink)'], ['明度', m.lum, '', 'var(--gold)'], ['血色', m.sat, '%', 'var(--violet)'], ['水润', m.hi, '%', 'var(--sky)']];
+  if(part === 'body')  return [['BMI', bmiOf(), '', 'var(--pink)'], ['轮廓', m.edge, '%', 'var(--gold)'], ['暗部', m.lo, '%', 'var(--violet)'], ['亮度', m.lum, '', 'var(--sky)']];
+  if(part === 'smile') return [['白度', m.brightLum, '', 'var(--pink)'], ['黄度', m.yellow, '', 'var(--gold)'], ['亮度', m.lum, '', 'var(--violet)'], ['轮廓', m.edge, '%', 'var(--sky)']];
+  if(part === 'outfit')return [['配色数', m.colorCount, '', 'var(--pink)'], ['饱和', m.sat, '%', 'var(--gold)'], ['亮度', m.lum, '', 'var(--violet)'], ['对比', m.contrast, '', 'var(--sky)']];
+  if(part === 'priv')  return [['色差', m.skinStd, '', 'var(--pink)'], ['泛红', m.warm, '', 'var(--gold)'], ['纹理', m.edge, '%', 'var(--violet)'], ['亮度', m.lum, '', 'var(--sky)']];
+  return [['气色', g, '分', 'var(--pink)'], ['亮度', m.lum, '', 'var(--gold)'], ['饱和', m.sat, '%', 'var(--violet)'], ['色调', m.tone, '', 'var(--sky)']];
+}
+
+function bmiOf(){
+  const w = +PROFILE.weight || 0, h = (+PROFILE.height || 0) / 100;
+  if(!w || !h) return '—';
+  return (w / (h * h)).toFixed(1);
+}
+
+// 建议引擎：按部位走不同的规则分支
+function buildAdvice(m, log, part){
+  const P = partOf(part);
   const A = [];
   const push = (ic, col, t, d) => A.push({ ic, col, t, d });
   if(!m){
-    push('📷', 'rgba(96,165,250,.16)', '先拍一张今天的照片', '正脸、自然光、不戴帽子。照片只存在这台设备里，用来算气色和记录变化。');
+    push('📷', 'rgba(96,165,250,.16)', '先拍一张「' + P.name + '」的照片', P.hint + '。照片只存在这台设备里，用来算指标和记录变化。');
+    if(P.id === 'priv') privAlways(push);
     return A;
   }
-  // 光线
-  if(m.lum < 75) push('💡', 'rgba(251,191,36,.16)', '光线偏暗，先补光再拍', '脸上一半在阴影里会让气色判断失真。面向窗户或加一盏灯，亮度落在 90–150 之间最准。');
-  else if(m.lum > 205) push('🌤', 'rgba(251,191,36,.16)', '过曝了，往后退一点', '高光区占比 ' + m.hi + '%，细节被吃掉。背对强光源再拍一张。');
-  // 气色
-  if(m.sat < 18) push('🩸', 'rgba(244,114,182,.16)', '血色偏淡，先查作息', '肤色饱和度只有 ' + m.sat + '%。连续两三天偏低，优先补睡眠和喝水，再考虑护肤。');
-  else if(m.sat > 52) push('🔥', 'rgba(244,114,182,.16)', '面色偏红，注意降火', '饱和度 ' + m.sat + '%，可能是熬夜、辛辣或刚运动完。今晚早点睡，多喝水。');
-  // 色调
-  if(m.tone === '暖' && m.warm > 40) push('🍋', 'rgba(251,191,36,.16)', '肤色偏黄，少吃糖少熬夜', '暖调差值 ' + m.warm + '。糖和熬夜会让肤色发黄，两周控糖通常能看出来。');
-  if(m.tone === '冷' && m.warm < 0) push('❄️', 'rgba(96,165,250,.16)', '肤色偏冷，多晒太阳', '自然光下脸色偏青，可能是久坐室内。每天户外 20 分钟，气色会明显不同。');
-  // 对比度
-  if(m.contrast < 22) push('🌫', 'rgba(167,139,250,.16)', '画面发灰，可能是镜头脏了', '对比度 ' + m.contrast + '，先擦一下镜头再拍，指标会正常很多。');
-  // 构图
-  if(m.skinRatio < 5) push('🔍', 'rgba(96,165,250,.16)', '离得太远，脸太小', '脸部像素占比 ' + m.skinRatio + '%，建议半身或更近，方便看清皮肤状态。');
-  else if(m.skinRatio > 60) push('📐', 'rgba(96,165,250,.16)', '离得太近，稍微退后', '脸部占比 ' + m.skinRatio + '%，退到能看见肩膀的距离更合适。');
+  // 通用：拍摄质量
+  if(m.lum < 70) push('💡', 'rgba(251,191,36,.16)', '光线偏暗，先补光再拍', '当前亮度 ' + m.lum + '，暗部会吃掉细节。面向窗户或加一盏灯，亮度落在 90–160 之间最准。');
+  else if(m.lum > 210) push('🌤', 'rgba(251,191,36,.16)', '过曝了，往后退一点', '高光区占比 ' + m.hi + '%，细节被吃掉。背对强光源再拍一张。');
+  if(m.contrast < 20) push('🌫', 'rgba(167,139,250,.16)', '画面发灰，可能是镜头脏了', '对比度 ' + m.contrast + '，先擦一下镜头再拍，指标会正常很多。');
 
-  // 体重趋势
-  const w = log && log.weight ? +log.weight : (PROFILE.weight ? +PROFILE.weight : 0);
-  if(w && PROFILE.height){
-    const h = +PROFILE.height / 100;
-    const bmi = w / (h*h);
-    if(bmi >= 24) push('⚖️', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，先控体脂', '目标' + (PROFILE.goal||'精致') + '。每天少 300 千卡 + 每周三次力量，脸型变化会比体重数字更早出现。');
-    else if(bmi < 18.5) push('🍚', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，偏瘦', '先把蛋白质吃够（每公斤体重 1.6g），再练肩背，穿衣服立刻显挺。');
-    else push('✅', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，体型在正常区间', '现在最划算的是练体态：每天靠墙站 5 分钟，肩颈打开后整个人显高 2 厘米。');
-  }
-  // 睡眠
-  if(log && log.sleep){
-    const sl = +log.sleep;
-    if(sl < 6.5) push('😴', 'rgba(167,139,250,.16)', '睡 ' + sl + ' 小时，太少了', '睡眠不足直接写在脸上：眼周发暗、皮肤发灰。今晚提前 40 分钟躺下，比任何护肤品都管用。');
-    else if(sl >= 7) push('🌙', 'rgba(52,211,153,.16)', '睡了 ' + sl + ' 小时，保持', '这个时长对皮肤修复最好。顺手把枕头套换洗一下，减少闭口。');
-  }
-  // 喝水 / 运动
-  if(log && log.water && +log.water < 1500) push('💧', 'rgba(96,165,250,.16)', '水喝少了', '今天 ' + log.water + 'ml，目标 2000ml。缺水最先显在嘴唇和眼下。');
-  if(log && log.sport && +log.sport >= 20) push('🏃', 'rgba(52,211,153,.16)', '运动 ' + log.sport + ' 分钟，加分', '运动后 1 小时是皮肤状态最好的窗口，记得趁这个时候拍照记录。');
+  if(P.id === 'face')       advFace(m, log, push);
+  else if(P.id === 'hair')  advHair(m, log, push);
+  else if(P.id === 'skin')  advSkin(m, log, push);
+  else if(P.id === 'body')  advBody(m, log, push);
+  else if(P.id === 'smile') advSmile(m, log, push);
+  else if(P.id === 'priv')  advPriv(m, log, push);
+  else                      advOutfit(m, log, push);
 
-  if(A.length < 3){
-    push('✨', 'rgba(244,114,182,.16)', '今天状态不错', '保持现在的作息，重点是别熬夜。想更快见效就加一条：每天防晒，无论晴阴。');
-  }
+  if(A.length < 2) push('✨', 'rgba(244,114,182,.16)', '这项状态不错', '保持现在的节奏。想更快见效就加一条：每天防晒，无论晴阴。');
   return A.slice(0, 6);
 }
 
+function advFace(m, log, push){
+  if(m.sat < 18) push('🩸', 'rgba(244,114,182,.16)', '血色偏淡，先查作息', '肤色饱和度只有 ' + m.sat + '%。连续两三天偏低，优先补睡眠和喝水，再考虑护肤。');
+  else if(m.sat > 52) push('🔥', 'rgba(244,114,182,.16)', '面色偏红，注意降火', '饱和度 ' + m.sat + '%，可能是熬夜、辛辣或刚运动完。今晚早点睡，多喝水。');
+  if(m.tone === '暖' && m.warm > 40) push('🍋', 'rgba(251,191,36,.16)', '肤色偏黄，少吃糖少熬夜', '暖调差值 ' + m.warm + '。糖和熬夜会让肤色发黄，两周控糖通常能看出来。');
+  if(m.tone === '冷' && m.warm < 0) push('❄️', 'rgba(96,165,250,.16)', '肤色偏冷，多晒太阳', '自然光下脸色偏青，可能是久坐室内。每天户外 20 分钟，气色会明显不同。');
+  if(m.skinRatio < 5) push('🔍', 'rgba(96,165,250,.16)', '离得太远，脸太小', '脸部像素占比 ' + m.skinRatio + '%，建议半身或更近，方便看清皮肤状态。');
+  else if(m.skinRatio > 60) push('📐', 'rgba(96,165,250,.16)', '离得太近，稍微退后', '脸部占比 ' + m.skinRatio + '%，退到能看见肩膀的距离更合适。');
+  if(m.skinStd > 26) push('🎨', 'rgba(167,139,250,.16)', '肤色不太均匀', '肤色区域明暗落差 ' + m.skinStd + '。多半是防晒没做够或者睡眠不稳，先把这两条稳住再谈护肤。');
+  lifeAdv(log, push, '脸');
+}
+
+function advHair(m, log, push){
+  if(m.lo < 8) push('🪶', 'rgba(167,139,250,.16)', '发量看着偏薄', '暗部占比只有 ' + m.lo + '%。先排除光线：换个正面光再拍一张。如果还是低，注意洗头别太勤、少用高温吹风。');
+  else if(m.lo > 42) push('🌑', 'rgba(167,139,250,.16)', '头发占画面太多', '暗部占比 ' + m.lo + '%，可能是拍得太近。退到能看见整个头顶和肩膀。');
+  if(m.contrast < 26) push('🫧', 'rgba(96,165,250,.16)', '头发偏扁塌，没有层次', '纹理对比度 ' + m.contrast + '。洗完吹到八分干，用一点蓬松喷雾抓发根，视觉上厚一圈。');
+  if(m.hi > 26) push('💧', 'rgba(251,191,36,.16)', '发丝反光强，可能出油', '高光区 ' + m.hi + '%。控油洗发水隔天用一次，别用太热的水，头皮出油会明显减少。');
+  if(m.tone === '暖' && m.yellow > 30) push('🟠', 'rgba(251,191,36,.16)', '发色偏黄，可能褪色或干枯', '黄度 ' + m.yellow + '。染过的头发两周做一次发膜，或者补一次色，比剪短更省事。');
+  if(m.edge > 26) push('✂️', 'rgba(244,114,182,.16)', '边缘毛躁，碎发多', '轮廓复杂度 ' + m.edge + '。吹干前抹一点免洗护发，或者修剪分叉，整个人会干净很多。');
+  lifeAdv(log, push, '头发');
+}
+
+function advSkin(m, log, push){
+  if(m.skinRatio < 8) push('🔍', 'rgba(96,165,250,.16)', '没识别到皮肤，靠近一点', '皮肤像素占比 ' + m.skinRatio + '%。手背或手臂占画面一半以上最准。');
+  if(m.skinStd > 24) push('🎨', 'rgba(167,139,250,.16)', '肤色不均，有色差', '明暗落差 ' + m.skinStd + '。先查两件事：防晒有没有每天做、最近有没有熬夜。这两条占八成原因。');
+  if(m.lum < 95) push('🌑', 'rgba(167,139,250,.16)', '皮肤偏暗沉', '亮度 ' + m.lum + '。多半是角质堆积或缺水，晚上加一步温和去角质，一周两次就够。');
+  if(m.sat < 16) push('🩸', 'rgba(244,114,182,.16)', '血色淡，循环偏差', '饱和度 ' + m.sat + '。每天快走 20 分钟，比涂什么都有用。');
+  if(m.hi < 5) push('🧴', 'rgba(96,165,250,.16)', '皮肤看着偏干', '高光几乎没有，说明表面缺水。洗完澡三分钟内涂身体乳，锁水效果最好。');
+  if(m.edge > 22) push('🪨', 'rgba(251,191,36,.16)', '表面粗糙，有颗粒感', '纹理复杂度 ' + m.edge + '。手肘、膝盖这些地方重点涂，两周能看出差别。');
+  lifeAdv(log, push, '皮肤');
+}
+
+function advBody(m, log, push){
+  const w = log && log.weight ? +log.weight : (PROFILE.weight ? +PROFILE.weight : 0);
+  if(w && PROFILE.height){
+    const bmi = w / Math.pow(+PROFILE.height / 100, 2);
+    if(bmi >= 24) push('⚖️', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，先控体脂', '目标' + (PROFILE.goal || '精致') + '。每天少 300 千卡 + 每周三次力量，腰围比体重掉得快。');
+    else if(bmi < 18.5) push('🍚', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，偏瘦', '先把蛋白质吃够（每公斤体重 1.6g），再练肩背，穿衣服立刻显挺。');
+    else push('✅', 'rgba(52,211,153,.16)', 'BMI ' + bmi.toFixed(1) + '，在正常区间', '现在最划算的是练体态：每天靠墙站 5 分钟，肩颈打开后整个人显高 2 厘米。');
+  }else{
+    push('📏', 'rgba(96,165,250,.16)', '去「我的」填身高体重', '有了身高体重才能算 BMI，体型建议会准很多。');
+  }
+  if(m.edge < 8) push('🧍', 'rgba(167,139,250,.16)', '轮廓太糊，看不清体态', '边缘密度 ' + m.edge + '。换成侧光、背景干净的地方重拍，能看清肩线和腰线。');
+  else if(m.edge > 32) push('🌀', 'rgba(167,139,250,.16)', '背景太杂，干扰轮廓', '边缘密度 ' + m.edge + '。找一面纯色墙，人站中间，判断体态会准得多。');
+  if(m.lo > 38) push('🌑', 'rgba(167,139,250,.16)', '下半身偏暗，看不出比例', '暗部 ' + m.lo + '%。补一盏地灯，或者换个亮一点的地方。');
+  push('🏋️', 'rgba(52,211,153,.16)', '这周练什么', '肩背优先：面拉 3 组、俯身划船 3 组。肩一打开，同样的体重看着瘦 5 斤。');
+}
+
+function advSmile(m, log, push){
+  if(m.brightLum < 150) push('🦷', 'rgba(96,165,250,.16)', '牙齿看着偏暗', '高亮区亮度 ' + m.brightLum + '。先排除背光；如果正面光下还是暗，考虑洗牙，一次能提亮一个色阶。');
+  if(m.yellow > 26) push('☕', 'rgba(251,191,36,.16)', '牙色偏黄', '黄度 ' + m.yellow + '。咖啡、茶、可乐是主因，喝完漱口；想快就用美白牙贴，两周一轮。');
+  if(m.edge > 30) push('😬', 'rgba(244,114,182,.16)', '牙齿边缘不齐或画面太乱', '轮廓复杂度 ' + m.edge + '。拍的时候正对镜头、别侧脸，判断会准很多。');
+  if(m.lum < 90) push('💡', 'rgba(251,191,36,.16)', '笑的时候脸在阴影里', '亮度 ' + m.lum + '。面向光源再笑一次，牙齿的白度才测得准。');
+  push('😊', 'rgba(244,114,182,.16)', '笑的时候注意眼睛', '只动嘴不动眼会显得假。对着镜子练「眼睛先笑」，拍照时下颌微收，比露多少牙更重要。');
+}
+
+// 私处：只做皮肤状态与卫生习惯的观察，不做任何诊断
+function privAlways(push){
+  push('🩺', 'rgba(96,165,250,.16)', '这是自检，不是诊断', '照片只帮你看趋势。任何新出现的硬块、溃疡、痣变大变色、持续瘙痒或疼痛，直接挂皮肤科或泌尿外科，别在这儿等结论。');
+  push('🧺', 'rgba(61,220,151,.16)', '日常三件事', '内裤每天换、选纯棉透气、洗澡后彻底擦干再穿。这三条比任何护理品都管用。');
+  push('📅', 'rgba(167,139,250,.16)', '每月固定自查一次', '同一天、同一光线、同一角度拍一张存着。变化只有对比才看得出来，单看一张说明不了什么。');
+}
+
+function advPriv(m, log, push){
+  privAlways(push);
+  if(m.skinStd > 30) push('🎨', 'rgba(167,139,250,.16)', '颜色不太均匀，先观察三天', '色差 ' + m.skinStd + '。摩擦、汗液、内裤太紧都会造成。换宽松棉质内裤，三天后同一光线再拍一张对比，不退就看医生。');
+  if(m.warm > 45) push('🔥', 'rgba(244,114,182,.16)', '局部偏红，减少刺激', '暖调差值 ' + m.warm + '。常见原因是摩擦、过度清洗或用碱性皂。这两天只用清水，洗后彻底擦干。');
+  if(m.edge > 28) push('🪒', 'rgba(251,191,36,.16)', '表面颗粒感明显，注意剃毛方式', '纹理复杂度 ' + m.edge + '。剃毛前先用温水软化三分钟，顺毛方向刮，剃后涂无香保湿，别天天刮。');
+  if(m.lum < 70) push('💡', 'rgba(96,165,250,.16)', '光线太暗，判断会失真', '亮度只有 ' + m.lum + '。换到自然光或白光下重拍，暗光会把正常皮肤拍得像有问题。');
+  lifeAdv(log, push, '私处');
+}
+
+function advOutfit(m, log, push){
+  if(m.colorCount > 4) push('🎨', 'rgba(251,191,36,.16)', '身上颜色有点多', '检测到 ' + m.colorCount + ' 个主色。全身控制在 3 个颜色以内（含鞋和包），立刻显得会穿。');
+  else if(m.colorCount <= 1) push('⚪', 'rgba(96,165,250,.16)', '配色偏单调', '只有 ' + m.colorCount + ' 个主色。加一件有颜色的小物（袜子、帽子、包），层次就出来了。');
+  if(m.sat > 55) push('🌈', 'rgba(244,114,182,.16)', '整体饱和度偏高', '饱和度 ' + m.sat + '%，容易显得花。把其中一件换成黑白灰，重点会更清楚。');
+  else if(m.sat < 14) push('🌫', 'rgba(167,139,250,.16)', '整体偏灰，没有亮点', '饱和度 ' + m.sat + '。留一件亮色做视觉焦点，其余压成中性色。');
+  if(m.lum < 80) push('🌑', 'rgba(167,139,250,.16)', '整体偏暗', '亮度 ' + m.lum + '。深色显瘦但也显沉，上半身换浅色会更精神。');
+  if(m.contrast > 60) push('⚡', 'rgba(251,191,36,.16)', '明暗对比很强', '对比度 ' + m.contrast + '。强对比显气场，但日常容易过；把其中一件换成中间色会柔和很多。');
+  push('👟', 'rgba(52,211,153,.16)', '鞋是最后 10%', '大部分人忽略鞋。鞋干净、和裤子同色系，整体质感立刻上一个档。');
+}
+
+// 生活项：睡眠 / 喝水 / 运动
+function lifeAdv(log, push, where){
+  if(!log) return;
+  if(log.sleep){
+    const sl = +log.sleep;
+    if(sl < 6.5) push('😴', 'rgba(167,139,250,.16)', '睡 ' + sl + ' 小时，太少了', '睡眠不足直接写在' + where + '上。今晚提前 40 分钟躺下，比任何护肤品都管用。');
+    else if(sl >= 7) push('🌙', 'rgba(52,211,153,.16)', '睡了 ' + sl + ' 小时，保持', '这个时长对修复最好。顺手把枕头套换洗一下。');
+  }
+  if(log.water && +log.water < 1500) push('💧', 'rgba(96,165,250,.16)', '水喝少了', '今天 ' + log.water + 'ml，目标 2000ml。缺水最先显在嘴唇和眼下。');
+  if(log.sport && +log.sport >= 20) push('🏃', 'rgba(52,211,153,.16)', '运动 ' + log.sport + ' 分钟，加分', '运动后 1 小时是状态最好的窗口，记得趁这个时候拍照记录。');
+}
+
 // 建议卡：单独抽出来，方便填数据后局部刷新而不重绘整页
-function adviceCard(m, log){
+function adviceCard(m, log, part){
   const c = el('div', 'card');
   const sh = el('div', 'secH');
   sh.appendChild(el('div', 'bar'));
-  sh.appendChild(el('span', null, '今日建议'));
+  sh.appendChild(el('span', null, '「' + partOf(part).name + '」建议'));
   sh.appendChild(el('span', 'r', '本地规则生成'));
   c.appendChild(sh);
-  buildAdvice(m, Object.assign({}, log, { shot: !!m })).forEach(a => {
+  buildAdvice(m, Object.assign({}, log, { shot: !!m }), part).forEach(a => {
     const r = el('div', 'adv');
     const i = el('div', 'advI', a.ic);
     i.style.background = a.col;
@@ -526,6 +664,8 @@ function pickLook(closet, occasion, temp){
 
 // 视图
 let TAB = 'today';
+let CUR_PART = 'face';
+let TREND_PART = 'all';
 let TODAY_PHOTO = null;    // {date, blob, metrics}
 let CLOSET = [];
 
@@ -558,14 +698,25 @@ async function paint(){
 // 今日
 async function viewToday(app){
   const k = today();
-  TODAY_PHOTO = await idbGet('photos', k).catch(() => null);
+  const P = partOf(CUR_PART);
+  const pid = k + '|' + P.id;
+  TODAY_PHOTO = await idbGet('photos', pid).catch(() => null);
   const log = LOGS[k] || {};
+
+  // 部位选择
+  const prow = el('div', 'partRow');
+  PARTS.forEach(pt => {
+    const b = el('button', 'chip' + (pt.id === P.id ? ' on' : ''), pt.icon + ' ' + pt.name);
+    b.onclick = () => { CUR_PART = pt.id; paint(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    prow.appendChild(b);
+  });
+  app.appendChild(prow);
 
   // 照片卡
   const c1 = el('div', 'card');
   const sh = el('div', 'secH');
   const bar = el('div', 'bar'); sh.appendChild(bar);
-  sh.appendChild(el('span', null, '今日照片'));
+  sh.appendChild(el('span', null, P.name + ' · 今日照片'));
   sh.appendChild(el('span', 'r', TODAY_PHOTO ? '已打卡' : '必做'));
   c1.appendChild(sh);
 
@@ -579,20 +730,20 @@ async function viewToday(app){
     box.appendChild(tg);
   }else{
     const e = el('div', 'shotEmpty');
-    e.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8 5l1.4-2h5.2L16 5"/></svg><br>今天还没拍照<br><span style="font-size:11px;color:#4a4460">正脸 · 自然光 · 不戴帽子</span>';
+    e.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="15" rx="3"/><circle cx="12" cy="12.5" r="3.4"/><path d="M8 5l1.4-2h5.2L16 5"/></svg><br>今天还没拍「' + P.name + '」<br><span style="font-size:11px;color:#4a4460">' + P.hint + '</span>';
     box.appendChild(e);
   }
   c1.appendChild(box);
 
   const acts = el('div', 'shotAct');
   const bShot = el('button', 'btn p', TODAY_PHOTO ? '重拍' : '上传 / 拍照');
-  bShot.onclick = () => pickPhoto();
+  bShot.onclick = () => pickPhoto(P.id);
   acts.appendChild(bShot);
   if(TODAY_PHOTO){
     const bDel = el('button', 'btn g', '删除');
     bDel.onclick = async () => {
-      if(!confirm('删除今天的照片？')) return;
-      await idbDel('photos', k);
+      if(!confirm('删除今天这张「' + P.name + '」照片？')) return;
+      await idbDel('photos', pid);
       toast('已删除'); paint();
     };
     acts.appendChild(bDel);
@@ -603,12 +754,7 @@ async function viewToday(app){
   if(TODAY_PHOTO && TODAY_PHOTO.metrics){
     const m = TODAY_PHOTO.metrics;
     const g = el('div', 'metrics');
-    const items = [
-      ['气色', glowScore(m), '分', 'var(--pink)'],
-      ['亮度', m.lum, '', 'var(--gold)'],
-      ['饱和', m.sat, '%', 'var(--violet)'],
-      ['色调', m.tone, '', 'var(--sky)']
-    ];
+    const items = metricDefs(P.id, m);
     items.forEach(([kk, v, u, col]) => {
       const d = el('div', 'metric');
       const vv = el('div', 'v', String(v) + (u ? '' : ''));
@@ -624,7 +770,7 @@ async function viewToday(app){
   app.appendChild(c1);
 
   // 建议
-  const c2 = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, log);
+  const c2 = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, log, P.id);
   c2.id = 'advCard';
   app.appendChild(c2);
 
@@ -705,7 +851,7 @@ async function viewToday(app){
       saveJSON(LS.logs, LOGS);
       const old = document.getElementById('advCard');
       if(old){
-        const nc = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, LOGS[k]);
+        const nc = adviceCard(TODAY_PHOTO && TODAY_PHOTO.metrics, LOGS[k], CUR_PART);
         nc.id = 'advCard';
         old.replaceWith(nc);
       }
@@ -716,7 +862,8 @@ async function viewToday(app){
   app.appendChild(c4);
 }
 
-async function pickPhoto(){
+async function pickPhoto(part){
+  const P = partOf(part);
   const inp = document.createElement('input');
   inp.type = 'file'; inp.accept = 'image/*';
   inp.capture = 'user';
@@ -729,7 +876,7 @@ async function pickPhoto(){
       const metrics = await analyzeBlob(blob);
       metrics.score = glowScore(metrics);
       const k = today();
-      await idbPut('photos', { date: k, blob, metrics, ts: Date.now() });
+      await idbPut('photos', { id: k + '|' + P.id, date: k, part: P.id, blob, metrics, ts: Date.now() });
       LOGS[k] = Object.assign(LOGS[k] || {}, { shot: true });
       saveJSON(LS.logs, LOGS);
       toast('已保存到本机');
@@ -870,7 +1017,18 @@ function editItem(it){
 
 // 趋势
 async function viewTrend(app){
-  const photos = (await idbAll('photos').catch(() => [])).sort((a,b) => a.date < b.date ? 1 : -1);
+  const all = (await idbAll('photos').catch(() => [])).sort((a,b) => a.date < b.date ? 1 : -1);
+
+  // 部位筛选
+  const prow = el('div', 'partRow');
+  [{ id:'all', name:'全部', icon:'🗂' }].concat(PARTS).forEach(pt => {
+    const b = el('button', 'chip' + (pt.id === TREND_PART ? ' on' : ''), pt.icon + ' ' + pt.name);
+    b.onclick = () => { TREND_PART = pt.id; paint(); };
+    prow.appendChild(b);
+  });
+  app.appendChild(prow);
+
+  const photos = TREND_PART === 'all' ? all : all.filter(p => p.part === TREND_PART);
   const c1 = el('div', 'card');
   const sh = el('div', 'secH');
   sh.appendChild(el('div', 'bar'));
